@@ -1,0 +1,218 @@
+﻿<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline';" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Widget Controls</title>
+    <style>
+      body { margin: 0; background: #0f172a; color: #e2e8f0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+      main { padding: 16px; }
+      .group { margin-bottom: 16px; }
+      label { display: block; margin-bottom: 6px; font-weight: 600; }
+      input[type='text'], input[type='number'], select {
+        width: 100%;
+        padding: 8px 10px;
+        border: 1px solid #334155;
+        border-radius: 8px;
+        box-sizing: border-box;
+        background: #1e293b;
+        color: #f8fafc;
+      }
+      select { cursor: pointer; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .row { display: flex; gap: 8px; align-items: flex-end; }
+      .row > div { flex: 1; }
+      .row button { flex: 0 0 auto; margin-right: 0; }
+      button {
+        padding: 10px 12px;
+        border: 1px solid #1d4ed8;
+        border-radius: 8px;
+        background: #2563eb;
+        color: white;
+        font-weight: 600;
+        cursor: pointer;
+        margin-right: 8px;
+      }
+      button:hover { background: #1d4ed8; }
+      button.danger { border-color: #991b1b; background: #b91c1c; }
+      button.danger:hover { background: #991b1b; }
+      .muted { color: #94a3b8; font-size: 12px; min-height: 16px; margin-top: 8px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h2>Confluence Widget Controls</h2>
+      <div class="group">
+        <label for="preset-select">Control presets</label>
+        <select id="preset-select"></select>
+      </div>
+
+      <div class="group row">
+        <div>
+          <label for="preset-name">Preset name</label>
+          <input id="preset-name" type="text" placeholder="Sidebar view" />
+        </div>
+        <button id="save-preset">Save</button>
+        <button id="delete-preset" class="danger">Delete</button>
+      </div>
+
+      <div class="group">
+        <label for="url">Private Confluence URL</label>
+        <input id="url" type="text" placeholder="https://your-site.atlassian.net/wiki/spaces/..." />
+      </div>
+
+      <div class="group grid">
+        <div><label for="top">Top margin (px)</label><input id="top" type="number" min="0" step="1" /></div>
+        <div><label for="right">Right margin (px)</label><input id="right" type="number" min="0" step="1" /></div>
+        <div><label for="bottom">Bottom margin (px)</label><input id="bottom" type="number" min="0" step="1" /></div>
+        <div><label for="left">Left margin (px)</label><input id="left" type="number" min="0" step="1" /></div>
+      </div>
+
+      <div class="group">
+        <label for="zoom">Zoom (0.5 to 2.0)</label>
+        <input id="zoom" type="number" min="0.5" max="2" step="0.05" />
+      </div>
+
+      <button id="apply">Apply</button>
+      <button id="reload">Reload page</button>
+      <div id="preset-status" class="muted"></div>
+    </main>
+
+    <script>
+      const fields = {
+        url: document.getElementById('url'),
+        top: document.getElementById('top'),
+        right: document.getElementById('right'),
+        bottom: document.getElementById('bottom'),
+        left: document.getElementById('left'),
+        zoom: document.getElementById('zoom'),
+        presetSelect: document.getElementById('preset-select'),
+        presetName: document.getElementById('preset-name'),
+        presetStatus: document.getElementById('preset-status')
+      };
+
+      const PRESETS_KEY = 'confluenceWidget.presets';
+
+      function toNumber(value, fallback) {
+        const parsed = Number(value);
+        return Number.isFinite(parsed) ? parsed : fallback;
+      }
+
+      function readPresets() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(PRESETS_KEY) || '[]');
+          return Array.isArray(saved) ? saved : [];
+        } catch {
+          return [];
+        }
+      }
+
+      function writePresets(presets) {
+        localStorage.setItem(PRESETS_KEY, JSON.stringify(presets));
+      }
+
+      function setStatus(message) {
+        fields.presetStatus.textContent = message;
+      }
+
+      function renderPresets(selectedName = '') {
+        const presets = readPresets();
+        fields.presetSelect.innerHTML = '';
+
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = presets.length ? 'Select a preset...' : 'No presets saved';
+        fields.presetSelect.appendChild(placeholder);
+
+        presets.forEach((preset) => {
+          const option = document.createElement('option');
+          option.value = preset.name;
+          option.textContent = preset.name;
+          fields.presetSelect.appendChild(option);
+        });
+
+        fields.presetSelect.value = selectedName;
+      }
+
+      function getConfig() {
+        return {
+          url: fields.url.value.trim(),
+          margins: {
+            top: Math.max(0, toNumber(fields.top.value, 0)),
+            right: Math.max(0, toNumber(fields.right.value, 0)),
+            bottom: Math.max(0, toNumber(fields.bottom.value, 0)),
+            left: Math.max(0, toNumber(fields.left.value, 0))
+          },
+          zoom: Math.min(2, Math.max(0.5, toNumber(fields.zoom.value, 1)))
+        };
+      }
+
+      function setConfig(config) {
+        fields.url.value = config.url || '';
+        fields.top.value = config.margins.top;
+        fields.right.value = config.margins.right;
+        fields.bottom.value = config.margins.bottom;
+        fields.left.value = config.margins.left;
+        fields.zoom.value = config.zoom;
+      }
+
+      function saveCurrentPreset() {
+        const name = fields.presetName.value.trim();
+        if (!name) {
+          setStatus('Name the preset before saving.');
+          fields.presetName.focus();
+          return;
+        }
+
+        const presets = readPresets().filter((preset) => preset.name !== name);
+        presets.push({ name, config: getConfig() });
+        presets.sort((a, b) => a.name.localeCompare(b.name));
+        writePresets(presets);
+        renderPresets(name);
+        setStatus(`Saved preset: ${name}`);
+      }
+
+      function deleteSelectedPreset() {
+        const name = fields.presetSelect.value || fields.presetName.value.trim();
+        if (!name) {
+          setStatus('Select a preset to delete.');
+          return;
+        }
+
+        const presets = readPresets().filter((preset) => preset.name !== name);
+        writePresets(presets);
+        fields.presetName.value = '';
+        renderPresets();
+        setStatus(`Deleted preset: ${name}`);
+      }
+
+      fields.presetSelect.addEventListener('change', () => {
+        const selected = readPresets().find((preset) => preset.name === fields.presetSelect.value);
+        if (!selected) return;
+
+        fields.presetName.value = selected.name;
+        setConfig(selected.config);
+        window.widgetApi.updateConfig(selected.config);
+        setStatus(`Applied preset: ${selected.name}`);
+      });
+
+      document.getElementById('save-preset').addEventListener('click', saveCurrentPreset);
+      document.getElementById('delete-preset').addEventListener('click', deleteSelectedPreset);
+
+      document.getElementById('apply').addEventListener('click', () => {
+        window.widgetApi.updateConfig(getConfig());
+      });
+
+      document.getElementById('reload').addEventListener('click', () => {
+        window.widgetApi.reloadWidget();
+      });
+
+      window.widgetApi.getDefaultConfig().then((config) => {
+        renderPresets();
+        setConfig(config);
+        window.widgetApi.updateConfig(config);
+      });
+    </script>
+  </body>
+</html>

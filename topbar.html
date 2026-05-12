@@ -1,0 +1,56 @@
+﻿<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline';" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Top Bar</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        background: transparent;
+        overflow: hidden;
+      }
+
+      body {
+        -webkit-app-region: drag;
+        color: #e2e8f0;
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 6px 152px 6px 10px;
+        box-sizing: border-box;
+      }
+
+      button {
+        -webkit-app-region: no-drag;
+        border: 1px solid #2563eb;
+        background: #1d4ed8;
+        color: #fff;
+        width: 108px;
+        height: 100%;
+        border-radius: 999px;
+        box-shadow: 0 8px 22px rgba(15, 23, 42, 0.28);
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      button:hover {
+        background: #2563eb;
+      }
+    </style>
+  </head>
+  <body>
+    <button id="open-controls" title="Open controls">Controls</button>
+    <script>
+      document.getElementById('open-controls').addEventListener('click', () => {
+        window.topBarApi.openControls();
+      });
+    </script>
+  </body>
+</html>
